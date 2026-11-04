@@ -38,7 +38,8 @@
       <div><h3>{{ test.title }}</h3><p class="muted">{% if test.group %}{{ test.group }} · {% endif %}{{ test.subject_title }} · {{ test.variants }} вар. по {{ test.tasks }} задач · {{ test.duration }} мин · собрана {{ test.created|date:'d.m H:i' }}</p></div>
       <div class="kr-test-actions"><a class="button secondary" href="{% url 'teacher_kr_open' %}?to=test:{{ test.id }}" target="_blank" rel="noopener">Варианты и ответы ↗</a>
         <form method="post" action="{% url 'teacher_kr_again' %}">{% csrf_token %}<input type="hidden" name="test" value="{{ test.id }}"><button class="button secondary">Провести ещё раз</button></form>
-        <form method="post" action="{% url 'teacher_kr_copy' %}">{% csrf_token %}<input type="hidden" name="test" value="{{ test.id }}"><button class="button secondary" title="Новый черновик с теми же вариантами: поправьте его и отправьте как новую КР">Копировать в черновик</button></form></div>
+        <form method="post" action="{% url 'teacher_kr_copy' %}">{% csrf_token %}<input type="hidden" name="test" value="{{ test.id }}"><button class="button secondary" title="Новый черновик с теми же вариантами: поправьте его и отправьте как новую КР">Копировать в черновик</button></form>
+        <form method="post" action="{% url 'teacher_kr_delete' %}" onsubmit="return confirm('Удалить КР «{{ test.title|escapejs }}»?\n\nВместе с ней удалятся коды ({{ test.sessions|length }}), ответы и результаты учеников ({{ test.pupils }}) и файлы, которые они прикрепили. Это нельзя отменить.')">{% csrf_token %}<input type="hidden" name="test" value="{{ test.id }}"><button class="button secondary danger"{% if test.writing %} disabled title="Эту КР сейчас пишут: удалить можно, когда все сдадут"{% else %} title="Удалить КР вместе с кодами и результатами"{% endif %}>Удалить</button></form></div>
     </div>
     {% for s in test.sessions %}
     <div class="kr-session{% if s.closed %} is-closed{% endif %}">

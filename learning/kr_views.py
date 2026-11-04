@@ -101,6 +101,8 @@ def teacher_kr(request):
     for test in tests:
         test['subject_title'] = SUBJECTS.get(test['subject'], {}).get('title', test['subject'])
         test['created'] = parse_datetime(test['created_at'])
+        test['pupils'] = sum(s['waiting'] + s['writing'] + s['finished'] for s in test['sessions'])
+        test['writing'] = sum(s['writing'] for s in test['sessions'])
         for session in test['sessions']:
             session['created'] = parse_datetime(session['created_at'])
             session['link'] = absolute(request, session['join'])
@@ -414,6 +416,21 @@ def teacher_kr_draft(request):
         'bank_sorts': _bank_sorts(),
         'meaning_on': semantic_search.available(), 'photo_on': ocr.available(),
         'current_route': 'teacher_kr', 'picker_url': f'{reverse("teacher_kr_tasks")}?subject={draft["subject"]}'})
+
+
+@staff_required
+@require_POST
+def delete_kr(request):
+    """A КР is removed for good with its codes, pupils' answers and files; the test platform keeps a copy of the data for a rescue."""
+    test_id = _int(request.POST.get('test'), 0, 0, 2_000_000_000)
+    try:
+        title = next((t['title'] for t in kr_client.tests_of(request.user) if t['id'] == test_id), '')
+        kr_client.delete(request.user, test_id)
+    except kr_client.KrError as exc:
+        messages.error(request, str(exc))
+        return redirect('teacher_kr')
+    messages.success(request, f'КР «{title}» удалена вместе с кодами и результатами.' if title else 'КР удалена вместе с кодами и результатами.')
+    return redirect('teacher_kr')
 
 
 @staff_required

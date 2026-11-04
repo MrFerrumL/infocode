@@ -52,6 +52,11 @@ def variants_of(user, test_id):
     return _call(f'api/tests/{int(test_id)}/variants/?' + urllib.parse.urlencode({'teacher': user.username}))
 
 
+def delete(user, test_id):
+    """Remove one of the teacher's tests with its codes, pupils' answers and files (refused while a pupil is writing it)."""
+    return _call(f'api/tests/{int(test_id)}/delete/', {'teacher': user.username})
+
+
 def create(user, title, group, subject, plan, variants, duration, level=None, exact=None):
     """Build a КР on the test platform and open it; returns {'test': ..., 'code': ...}.
     `exact` = [[task ids], …] sends variants already put together here (then `plan` is not used)."""
