@@ -30,7 +30,7 @@ class DeleteKrTests(TestCase):
         self.assertContains(page, 'Это нельзя отменить')
         self.assertNotContains(page, 'Эту КР сейчас пишут')
         import re
-        question = re.search(r'onsubmit="return confirm\('Удалить КР[^"]*"', page.content.decode()).group(0)
+        question = re.search(r'onsubmit="return confirm\(.Удалить КР[^"]*"', page.content.decode()).group(0)
         self.assertNotIn(chr(10), question)  # a line break inside the JavaScript string would break the question and the form would go without it
         busy = self.page([test_row(writing=2)])
         self.assertContains(busy, 'Эту КР сейчас пишут')  # the button is disabled while somebody writes
