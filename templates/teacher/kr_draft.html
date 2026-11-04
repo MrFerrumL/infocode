@@ -8,10 +8,11 @@
 <p>{% if draft.group %}{{ draft.group }} · {% endif %}{{ variants|length }} вар. · {{ draft.duration }} мин · уровень: {{ level_title }}{% if year_title %} · год: {{ year_title }}{% endif %}. Проверьте задачи: уберите лишние, замените или добавьте свои — и отправьте КР ученикам. Черновик сохраняется сам: к нему можно вернуться со страницы «КР».</p></div>
   <form method="post" class="kr-draft-send">{% csrf_token %}
     <button class="button secondary" name="action" value="discard" onclick="return confirm('Удалить черновик?')">Удалить черновик</button>
-    <button class="button" form="kr-draft-meta" name="action" value="send">Отправить в КР и открыть →</button>
+    <button class="button" form="kr-draft-meta" name="action" value="send">{% if draft.edit_test %}Сохранить изменения в КР →{% else %}Отправить в КР и открыть →{% endif %}</button>
   </form>
 </div>
 
+{% if draft.edit_test %}<div class="notice">Вы изменяете уже созданную КР: после «Сохранить изменения» изменится она сама, коды и ссылки для учеников остаются прежними. Если её уже писали, можно менять название, группу и время, а задачи нет (чтобы не потерять результаты): для других задач скопируйте КР в черновик.</div>{% endif %}
 <section class="panel kr-draft-tools">
   <form method="post" id="kr-draft-meta" class="kr-inline kr-meta">{% csrf_token %}
     <label>Название<input name="title" value="{{ draft.title }}" maxlength="160" required></label>

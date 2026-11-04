@@ -52,6 +52,14 @@ def variants_of(user, test_id):
     return _call(f'api/tests/{int(test_id)}/variants/?' + urllib.parse.urlencode({'teacher': user.username}))
 
 
+def update(user, test_id, title=None, group=None, duration=None, exact=None):
+    """Change one of the teacher's tests: its name, group and time, and its tasks (exact = [[task ids], …]) while nobody has started it."""
+    body = {'teacher': user.username, 'title': title, 'group': group, 'duration': duration}
+    if exact is not None:
+        body['exact'] = exact
+    return _call(f'api/tests/{int(test_id)}/update/', body, timeout=180)
+
+
 def delete(user, test_id):
     """Remove one of the teacher's tests with its codes, pupils' answers and files (refused while a pupil is writing it)."""
     return _call(f'api/tests/{int(test_id)}/delete/', {'teacher': user.username})

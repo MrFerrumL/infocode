@@ -390,6 +390,13 @@ def teacher_kr_draft(request):
                     draft['duration'] = _int(request.POST.get('duration'), draft['duration'], 5, 300)
                 if not all(draft['variants']):
                     raise ComposeError('В каждом варианте должна быть хотя бы одна задача.')
+                if draft.get('edit_test'):  # an already created КР is changed in place: its codes stay
+                    changed = draft['variants'] != draft.get('edit_original')  # the tasks go to the platform only when they were changed here
+                    done = kr_client.update(request.user, draft['edit_test'], title=draft['title'], group=draft['group'], duration=draft['duration'],
+                                            exact=draft['variants'] if changed else None)
+                    _forget_draft(request)
+                    messages.success(request, f'КР «{done["test"]["title"]}» изменена: коды для учеников остались прежними.')
+                    return redirect('teacher_kr')
                 made = kr_client.create(request.user, draft['title'], draft['group'], draft['subject'], [], len(draft['variants']),
                                         draft['duration'], exact=draft['variants'])
                 _forget_draft(request)
@@ -416,6 +423,29 @@ def teacher_kr_draft(request):
         'bank_sorts': _bank_sorts(),
         'meaning_on': semantic_search.available(), 'photo_on': ocr.available(),
         'current_route': 'teacher_kr', 'picker_url': f'{reverse("teacher_kr_tasks")}?subject={draft["subject"]}'})
+
+
+@staff_required
+@require_POST
+def edit_kr(request):
+    """A КР that was already made opens in the draft editor; saving there changes this КР (its codes stay), no new one is made."""
+    test_id = _int(request.POST.get('test'), 0, 0, 2_000_000_000)
+    try:
+        source = kr_client.variants_of(request.user, test_id)
+    except kr_client.KrError as exc:
+        messages.error(request, str(exc))
+        return redirect('teacher_kr')
+    subject = source.get('subject') if source.get('subject') in NUMBERS else 'inf'
+    with using(subject):  # tasks that left the bank since cannot be shown again
+        valid = set(pool().filter(pk__in={i for ids in source['variants'] for i in ids}).values_list('pk', flat=True))
+    variants = [[i for i in ids if i in valid] for ids in source['variants']]
+    if not any(variants):
+        messages.error(request, 'Задачи этой КР больше нельзя взять из банка, открыть её для изменения не получилось.')
+        return redirect('teacher_kr')
+    _save_draft(request, {'subject': subject, 'title': source['title'], 'group': source.get('group', ''), 'duration': _int(source.get('duration'), 45, 5, 300),
+                          'level': '', 'source': '', 'year': '', 'variants': variants, 'edit_test': test_id, 'edit_original': deepcopy(variants)})
+    messages.info(request, f'КР «{source["title"]}» открыта для изменения. Правьте название, группу, время и задачи и нажмите «Сохранить изменения в КР».')
+    return redirect('teacher_kr_draft')
 
 
 @staff_required

@@ -1,0 +1,34 @@
+/* The look of code (static/code-view.js): the dark PyCharm «Darcula» colours, line numbers, a monospace font. */
+.code-view, .code-editor {
+  --cv-bg: #2b2b2b; --cv-text: #a9b7c6; --cv-gutter-bg: #313335; --cv-gutter: #606366; --cv-line: #3c3f41;
+  display: grid; grid-template-columns: auto 1fr; position: relative; margin: 10px 0; border: 1px solid #3c3f41; border-radius: 10px; overflow: hidden;
+  background: var(--cv-bg); color: var(--cv-text); font: 13.5px/21px 'JetBrains Mono', 'Fira Code', 'Cascadia Code', Consolas, 'DejaVu Sans Mono', monospace;
+  tab-size: 4;
+}
+.cv-gutter {
+  padding: 10px 10px 10px 12px; text-align: right; white-space: pre; user-select: none; overflow: hidden; min-width: 2.4em;
+  background: var(--cv-gutter-bg); color: var(--cv-gutter); border-right: 1px solid var(--cv-line); font: inherit;
+}
+.cv-body {
+  margin: 0; padding: 10px 14px; overflow: auto; background: transparent; color: var(--cv-text); font: inherit; white-space: pre; border: 0; border-radius: 0;
+}
+.cv-body code { font: inherit; background: none; color: inherit; padding: 0; white-space: pre; }
+.cv-copy {
+  position: absolute; top: 6px; right: 8px; padding: 3px 10px; border: 1px solid #4b4d4f; border-radius: 6px; background: #3c3f41; color: #bbb;
+  font: 12px/1.4 system-ui, sans-serif; cursor: pointer; opacity: 0; transition: opacity .15s;
+}
+.code-view:hover .cv-copy, .cv-copy:focus-visible { opacity: 1; }
+.cv-kw { color: #cc7832; } .cv-str { color: #6a8759; } .cv-num { color: #6897bb; } .cv-com { color: #808080; font-style: italic; }
+.cv-fn { color: #ffc66d; } .cv-bi { color: #8888c6; } .cv-dec { color: #bbb529; } .cv-self { color: #94558d; }
+
+/* The editor: the colours are painted under a transparent textarea, so what is typed keeps its place. */
+.code-editor .cv-stage { position: relative; min-width: 0; }
+.code-editor .cv-back { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.code-editor textarea.cv-input {
+  position: relative; display: block; width: 100%; box-sizing: border-box; margin: 0; padding: 10px 14px; resize: none; overflow: auto; border: 0; border-radius: 0; outline: 0;
+  background: transparent; color: transparent; -webkit-text-fill-color: transparent; caret-color: #bbbbbb; font: inherit; white-space: pre; tab-size: 4; min-height: 168px;
+}
+.code-editor textarea.cv-input::selection { background: #214283; -webkit-text-fill-color: #d8e0ee; }
+.code-editor textarea.cv-input::placeholder { color: #6b6b6b; -webkit-text-fill-color: #6b6b6b; }
+.code-editor:focus-within { border-color: #4a88c7; box-shadow: 0 0 0 2px rgba(74, 136, 199, .35); }
+@media print { .cv-copy { display: none; } }
