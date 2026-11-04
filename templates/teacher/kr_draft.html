@@ -72,7 +72,7 @@
   <div class="section-heading"><h3 data-picker-title>Выбрать задачу</h3><button type="button" class="link" data-close>Закрыть ✕</button></div>
   <div class="kr-picker-filters">
     <select data-filter-number aria-label="Номер"><option value="">Все номера</option>{% for n in all_numbers %}<option value="{{ n }}">№ {{ n }}</option>{% endfor %}</select>
-    <select data-filter-level aria-label="Уровень"><option value="">Все уровни</option>{% for code, title in levels %}<option value="{{ code }}">{{ title }}</option>{% endfor %}</select>
+    {% include 'teacher/level_pick.html' with drop=1 filter=1 level_list=None %}
       <select data-filter-source aria-label="Источник"><option value="">Все источники</option>{% for code, title in source_choices %}<option value="{{ code }}">{{ title }}</option>{% endfor %}</select>
       <select data-filter-sort aria-label="Порядок"><option value="">Сначала новые</option>{% for code, title in bank_sorts %}<option value="{{ code }}">{{ title }}</option>{% endfor %}</select>
       <select data-filter-year aria-label="Год выпуска"><option value="">Все годы</option>{% for code, title in year_choices %}<option value="{{ code }}">{{ title }}</option>{% endfor %}</select>
@@ -80,7 +80,7 @@
       <input type="search" data-filter-q data-photo-target placeholder="ID, слова, условие целиком или фото (Ctrl+V)" aria-label="Поиск задачи">
       {% if meaning_on %}<select data-photo-mode aria-label="Как искать"><option value="">По словам</option><option value="meaning">По смыслу</option></select>{% endif %}
     <button type="button" class="button secondary" data-filter-go>Найти</button>
-      {% if photo_on %}<span class="photo-search" data-photo-search data-url="{% url 'search_photo' %}"><button type="button" class="button secondary" data-photo-pick title="Найти похожие задачи по фото условия">📷 По фото</button><input type="file" accept="image/*" data-photo-file hidden><small class="photo-status" data-photo-status role="status"></small></span>{% endif %}
+      {% if photo_on %}<span class="photo-search" data-photo-search data-url="{% url 'search_photo' %}"><button type="button" class="button secondary" data-photo-pick title="Найти похожие задачи по фото условия">📷</button><input type="file" accept="image/*" data-photo-file hidden><small class="photo-status" data-photo-status role="status"></small></span>{% endif %}
   </div>
   <div class="kr-pick-targets" data-pick-targets hidden role="group" aria-label="В какие варианты добавлять"><span class="muted">Добавлять в:</span>{% for v in variants %}<button type="button" class="kr-target" data-target="{{ v.index }}" aria-pressed="false">Вариант {{ v.number }}</button>{% endfor %}</div>
   <p class="kr-pick-status" data-pick-status role="status" aria-live="polite"></p>

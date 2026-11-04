@@ -78,7 +78,7 @@
     <label>Время, мин<input type="number" name="duration" value="{{ form.duration }}" min="5" max="300" required></label>
     <label>Источник (для «Банк»)<select name="source"><option value="">Любой</option>{% for code, title in source_choices %}<option value="{{ code }}" {% if form.source == code %}selected{% endif %}>{{ title }}</option>{% endfor %}</select></label>
     <label>Год выпуска (для «Банк»)<select name="year"><option value="">Любой</option>{% for code, title in year_choices %}<option value="{{ code }}"{% if form.year == code %} selected{% endif %}>{{ title }}</option>{% endfor %}</select></label>
-    <label>Уровень задач<select name="level"><option value="">Любой</option>{% for code, title in levels %}<option value="{{ code }}" {% if form.level == code %}selected{% endif %}>{{ title }}</option>{% endfor %}</select></label>
+    {% include 'teacher/level_pick.html' %}
   </div>
   {% if has_draft %}<div class="notice">Есть несобранный черновик КР. <a href="{% url 'teacher_kr_draft' %}">Продолжить редактирование →</a></div>{% endif %}
   <div class="section-heading kr-numbers-head"><h3>Сколько задач каждого номера в варианте и откуда их брать</h3>
@@ -108,7 +108,7 @@
       <select data-filter-number aria-label="Номер">
         <option value="">Все номера</option>{% for row in rows %}<option value="{{ row.number }}">№ {{ row.number }}</option>{% endfor %}
       </select>
-      <select data-filter-level aria-label="Уровень"><option value="">Все уровни</option>{% for code, title in levels %}<option value="{{ code }}">{{ title }}</option>{% endfor %}</select>
+      {% include 'teacher/level_pick.html' with drop=1 filter=1 level_list=None %}
       <select data-filter-source aria-label="Источник"><option value="">Все источники</option>{% for code, title in source_choices %}<option value="{{ code }}">{{ title }}</option>{% endfor %}</select>
       <select data-filter-year aria-label="Год выпуска"><option value="">Все годы</option>{% for code, title in year_choices %}<option value="{{ code }}">{{ title }}</option>{% endfor %}</select>
       <select data-filter-tuple aria-label="Перебор в № 17"><option value="">№ 17: любой перебор</option>{% for code, title in tuple_choices %}<option value="{{ code }}">№ 17: {{ title }}</option>{% endfor %}</select>
@@ -116,7 +116,7 @@
       <input type="search" data-filter-q data-photo-target placeholder="ID, слова, условие целиком или фото (Ctrl+V)" aria-label="Поиск задачи">
       {% if meaning_on %}<select data-photo-mode aria-label="Как искать"><option value="">По словам</option><option value="meaning">По смыслу</option></select>{% endif %}
       <button type="button" class="button secondary" data-filter-go>Найти</button>
-      {% if photo_on %}<span class="photo-search" data-photo-search data-url="{% url 'search_photo' %}"><button type="button" class="button secondary" data-photo-pick title="Найти похожие задачи по фото условия">📷 По фото</button><input type="file" accept="image/*" data-photo-file hidden><small class="photo-status" data-photo-status role="status"></small></span>{% endif %}
+      {% if photo_on %}<span class="photo-search" data-photo-search data-url="{% url 'search_photo' %}"><button type="button" class="button secondary" data-photo-pick title="Найти похожие задачи по фото условия">📷</button><input type="file" accept="image/*" data-photo-file hidden><small class="photo-status" data-photo-status role="status"></small></span>{% endif %}
     </div>
     <div class="kr-pick-list" data-pick-list><p class="muted">Загружаем задачи…</p></div>
   </section>

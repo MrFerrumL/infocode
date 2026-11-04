@@ -127,14 +127,14 @@ html[data-theme="dark"] { --condition-filter: invert(1) hue-rotate(180deg) brigh
 .answer-cells-row { display: flex; align-items: center; gap: 8px; }
 .answer-cells-row span { width: 70px; font-size: 13px; color: var(--muted); }
 .catalog-answer-form .answer-cells-row input { width: 160px; max-width: 160px; }
-/* Search by photo next to the catalogue search. */
-.photo-search { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.photo-status { font-size: 12px; color: var(--muted); max-width: 260px; }
-.photo-status.error { color: #c04455; }
+/* Search by photo next to the catalogue search: two small icon buttons, a tiny picture and a one-line status. */
+.photo-search { display: inline-flex; align-items: center; gap: 6px; flex-wrap: nowrap; min-width: 0; }
+.photo-search .photo-btn { min-width: 36px; padding-inline: 9px; font-size: 16px; line-height: 1; }
+.photo-status { font-size: 12px; color: var(--muted); max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.photo-status.error { color: #c04455; max-width: 260px; }
 .photo-status:empty { display: none; }
 .photo-status.working { color: var(--purple, #6d4de0); font-weight: 600; }
-.photo-thumb { height: 34px; max-width: 90px; object-fit: cover; border: 1px solid var(--line); border-radius: 6px; }
-.photo-hint { color: var(--muted); font-size: 12px; white-space: nowrap; }
+.photo-thumb { height: 28px; width: 28px; object-fit: cover; border: 1px solid var(--line); border-radius: 6px; }
 /* Teacher's in-place level and exam source of a task. */
 .task-classify { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 6px; }
 .task-classify select { width: auto; min-width: 0; padding: 4px 8px; font-size: 12px; height: auto; }
@@ -150,3 +150,27 @@ html[data-theme="dark"] { --condition-filter: invert(1) hue-rotate(180deg) brigh
 .similar-variants select { min-width: 150px; }
 .similar-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; flex: 1 1 100%; }
 .similar-actions .check-field { margin: 0; }
+
+/* Several difficulty levels at once: chips in the forms, a dropdown with ticks in the pickers (static/level-pick.js). */
+.level-pick { margin: 0; padding: 0; border: 0; min-width: 0; }
+.level-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
+.level-chips legend { padding: 0; margin: 0 0 6px; font-size: 13px; font-weight: 600; float: none; width: 100%; }
+.level-chips legend small { color: var(--muted); font-weight: 400; }
+.level-chip { position: relative; display: inline-flex !important; margin: 0; cursor: pointer; }
+.level-chip input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.level-chip span { padding: 7px 14px; border: 1px solid var(--line); border-radius: 999px; background: transparent; color: var(--ink); font-size: 14px; font-weight: 500; }
+.level-chip input:checked + span { background: color-mix(in srgb, var(--purple) 20%, transparent); border-color: var(--purple); color: var(--purple); font-weight: 600; }
+.level-chip input:checked + span::before { content: '✓ '; }
+.level-chip input:focus-visible + span { outline: 2px solid var(--purple); outline-offset: 2px; }
+.level-drop { position: relative; }
+.level-drop > summary { list-style: none; cursor: pointer; min-height: 44px; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 12px; border: 1px solid var(--line); border-radius: 9px; background: var(--paper, #fff); color: var(--ink); font-size: 14px; white-space: nowrap; }
+.level-drop > summary::-webkit-details-marker { display: none; }
+.level-drop > summary::after { content: '▾'; color: var(--muted); }
+.level-drop.is-set > summary { border-color: var(--purple); color: var(--purple); font-weight: 600; }
+.level-drop[open] > summary { border-color: var(--purple); }
+.level-list { position: absolute; z-index: 20; top: calc(100% + 4px); left: 0; min-width: 100%; display: grid; gap: 2px; padding: 6px; border: 1px solid var(--line); border-radius: 12px; background: var(--paper, #fff); box-shadow: 0 10px 28px rgba(33, 35, 55, .18); }
+.level-list label { display: flex; align-items: center; gap: 8px; margin: 0; padding: 6px 8px; border-radius: 8px; font-size: 14px; font-weight: 500; white-space: nowrap; cursor: pointer; }
+.level-list label:hover { background: var(--surface); }
+.level-list input { width: 16px; height: 16px; margin: 0; accent-color: var(--purple); }
+.level-list .link { justify-self: start; margin: 2px 8px 4px; font-size: 12px; }
+.kr-fields .level-chips, .similar-variants .level-chips { grid-column: 1 / -1; flex: 1 1 100%; }

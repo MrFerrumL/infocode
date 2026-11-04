@@ -10,12 +10,12 @@
     const bank = bankData ? JSON.parse(bankData.textContent) : null;
     // Tasks of a number in the bank for the chosen level, exam source and year («2025» or «2025+» — that year and newer).
     const inBank = number => {
-      const level = builder.querySelector('[name=level]').value;
+      const level = Array.from(builder.querySelectorAll('[name=level]:checked')).map(box => box.value);
       const source = builder.querySelector('[name=source]').value;
       const year = builder.querySelector('[name=year]').value;
       const newer = year.endsWith('+');
       const fromYear = parseInt(year, 10);
-      return bank.rows.reduce((sum, [n, l, s, y, k]) => sum + (n === number && (!level || l === level)
+      return bank.rows.reduce((sum, [n, l, s, y, k]) => sum + (n === number && (!level.length || level.includes(l))
         && (!source || s === source || (source === 'official' && bank.official.includes(s)))
         && (!year || (newer ? y >= fromYear : y === fromYear)) ? k : 0), 0);
     };

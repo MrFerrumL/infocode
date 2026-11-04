@@ -12,7 +12,8 @@ from django.urls import reverse
 from django.views.decorators.http import require_POST
 from django.utils.dateparse import parse_datetime
 from . import kr_client, ocr, semantic_search
-from .kr_api import LEVELS, MAX_PER_NUMBER, MAX_VARIANTS, MAX_PICKED, SOURCES, ComposeError, available, by_source, by_year, from_bank, pool, year_choices, year_title
+from .kr_api import (LEVELS, MAX_PER_NUMBER, MAX_VARIANTS, MAX_PICKED, SOURCES, ComposeError, available, by_source, by_year, from_bank,
+                     level_value, levels_of, levels_title, pool, year_choices, year_title)
 from .models import KrDraft, Task
 from .exam_sources import OFFICIAL, apply as apply_source
 from .sources import BANK_SORTS, bank_of, bank_order
@@ -52,7 +53,7 @@ def teacher_kr(request):
     data = request.POST if request.method == 'POST' else request.GET
     form = {'title': data.get('title', 'Контрольная работа')[:160], 'group': data.get('group', '')[:120],
             'variants': _int(data.get('variants'), 4, 1, MAX_VARIANTS), 'duration': _int(data.get('duration'), 45, 5, 300),
-            'level': data.get('level') if data.get('level') in LEVELS else '',
+            'level': level_value(data.getlist('level')),
             'source': data.get('source') if data.get('source') in SOURCE_CHOICES else '', 'year': _year(data.get('year'))}
     generators = set(REGISTRY) if subject == 'inf' else set()
     picked = [int(i) for i in request.POST.get('picked', '').split(',') if i.isdigit()][:MAX_PICKED]
@@ -113,7 +114,7 @@ def teacher_kr(request):
         'max_per_number': MAX_PER_NUMBER, 'max_variants': MAX_VARIANTS, 'picked': ','.join(map(str, picked)),
         'bank': {'rows': bank, 'official': sorted(OFFICIAL)}, 'bank_sorts': _bank_sorts(),
         'saved_drafts': _saved_drafts(request), 'open_draft': (request.session.get(DRAFT) or {}).get('saved_id'),
-        'levels': LEVELS.items(), 'has_draft': bool(request.session.get(DRAFT)), 'source_choices': SOURCE_CHOICES.items(), 'year_choices': years,
+        'levels': LEVELS.items(), 'level_list': levels_of(form['level']), 'has_draft': bool(request.session.get(DRAFT)), 'source_choices': SOURCE_CHOICES.items(), 'year_choices': years,
         'tuple_choices': seventeen.CHOICES,
         'meaning_on': semantic_search.available(), 'photo_on': ocr.available(),
         'nav': 'teacher', 'workspace_section': 'works',
@@ -140,8 +141,8 @@ def kr_tasks(request):
         tasks = pool().select_related('topic').order_by('-pk')
         if number.isdigit():
             tasks = tasks.filter(topic__number=int(number))
-        if level in LEVELS:
-            tasks = tasks.filter(difficulty=level)
+        if levels_of(level):
+            tasks = tasks.filter(difficulty__in=levels_of(level))
         if source in SOURCE_CHOICES:
             tasks = by_source(tasks, source)
         tasks = by_year(tasks, year)
@@ -417,7 +418,7 @@ def teacher_kr_draft(request):
     numbers = sorted({t.topic.number for t in tasks.values()})
     return render(request, 'teacher/kr_draft.html', {
         'draft': draft, 'variants': variants, 'max_variants': MAX_VARIANTS, 'numbers': numbers, 'all_numbers': range(1, NUMBERS[draft['subject']] + 1),
-        'level_title': LEVELS.get(draft.get('level'), 'любой'), 'year_title': year_title(draft.get('year', '')), 'nav': 'teacher', 'workspace_section': 'works',
+        'level_title': levels_title(draft.get('level')), 'year_title': year_title(draft.get('year', '')), 'nav': 'teacher', 'workspace_section': 'works',
         'levels': LEVELS.items(), 'source_choices': SOURCE_CHOICES.items(), 'year_choices': year_choices_of(draft['subject']),
         'tuple_choices': seventeen.CHOICES,
         'bank_sorts': _bank_sorts(),
@@ -524,9 +525,9 @@ def year_choices_of(subject):
 
 
 def _filtered(tasks, level='', source='', year=''):
-    """Bank tasks of one level, exam source and year when they are asked for."""
-    if level in LEVELS:
-        tasks = tasks.filter(difficulty=level)
+    """Bank tasks of the asked levels (one or several), exam source and year when they are asked for."""
+    if levels_of(level):
+        tasks = tasks.filter(difficulty__in=levels_of(level))
     if source in SOURCE_CHOICES:
         tasks = by_source(tasks, source)
     return by_year(tasks, _year(year))
@@ -561,7 +562,7 @@ def similar_to_tasks(tasks, count, level='', source='', group=None, year='', use
             found = found or by_vector(task, _filtered(pool(), level, source, year).exclude(pk__in=used), [number], 1)
             if not found:
                 try:  # no words to compare (a picture the server cannot read): a random task of the same number
-                    found = from_bank(number, 1, 1, [], rng, level if level in LEVELS else None, exclude=used,
+                    found = from_bank(number, 1, 1, [], rng, level or None, exclude=used,
                                       source=source, year=_year(year))
                     guessed += 1
                 except ComposeError:
@@ -585,7 +586,7 @@ def similar_variant(request, pk):
     variant = get_object_or_404(visible_variants(request.user), pk=pk)
     from .assignments import own_groups
     count = _int(request.POST.get('count'), 1, 1, MAX_SIMILAR)
-    level, source, year = request.POST.get('level', ''), request.POST.get('source', ''), _year(request.POST.get('year'))
+    level, source, year = level_value(request.POST.getlist('level')), request.POST.get('source', ''), _year(request.POST.get('year'))
     group = own_groups(request.user).filter(pk=request.POST.get('group')).first() if request.POST.get('group', '').isdigit() else None
     sets, missing, guessed = similar_sets(variant, count, level, source, group, year)
     if not all(sets):
@@ -597,7 +598,7 @@ def similar_variant(request, pk):
     title = f'Похожий на «{variant.title}»'[:160]
     if request.POST.get('to') == 'kr':
         _save_draft(request, {'subject': variant.subject, 'title': title, 'group': group.title if group else '',
-                              'duration': min(variant.duration, 300), 'level': level if level in LEVELS else '',
+                              'duration': min(variant.duration, 300), 'level': level,
                               'source': source if source in SOURCE_CHOICES else '', 'year': year, 'variants': sets})
         messages.success(request, f'Черновик КР: {count} вар., в каждом задачи, похожие на «{variant.title}».{lacking}')
         return redirect('teacher_kr_draft')

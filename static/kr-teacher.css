@@ -92,11 +92,10 @@
 .kr-picker-dialog .kr-pick-list { margin-top: 12px; }
 @media (max-width: 900px) { .kr-fields { grid-template-columns: 1fr 1fr; } }
 .kr-picker-filters { grid-template-columns: 170px 1fr auto auto auto; align-items: center; }
-.kr-picker-filters .photo-search { display: inline-flex; align-items: center; gap: 8px; }
-.kr-picker-filters .photo-search { flex-wrap: wrap; }
-.kr-picker-filters .photo-status { grid-column: 1 / -1; font-size: 13px; color: var(--muted); }
-.kr-picker-filters .photo-status.working { color: var(--purple); }
-.kr-picker-filters .photo-status.error { color: #c04455; }
+.kr-picker-filters .photo-search { position: relative; gap: 6px; }
+/* The status hangs under the two buttons, so a long message never widens the filter row. */
+.kr-picker-filters .photo-status { position: absolute; top: calc(100% + 4px); right: 0; z-index: 2; max-width: 340px; text-align: right; pointer-events: none; }
+.kr-picker-filters .photo-status.error { max-width: 340px; }
 .kr-test-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
 .kr-test-actions form { margin: 0; }
 .kr-pupils-link { margin-left: auto; }

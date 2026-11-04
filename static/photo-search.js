@@ -15,6 +15,13 @@
     return [...(transfer.files || [])].find(f => f.type.startsWith('image/')) || null;
   };
 
+  // The status is one short line; the whole text is in its tooltip.
+  const tell = (status, text, kind = '', full = text) => {
+    status.textContent = text;
+    status.title = full;
+    status.className = ('photo-status ' + kind).trim();
+  };
+
   const send = async (box, file) => {
     const scope = scopeOf(box);
     const status = box.querySelector('[data-photo-status]');
@@ -26,8 +33,7 @@
     const thumb = document.createElement('img');
     thumb.className = 'photo-thumb'; thumb.alt = 'Вставленная картинка'; thumb.src = URL.createObjectURL(file);
     status.before(thumb);
-    status.textContent = 'Картинка получена, распознаём текст…';
-    status.className = 'photo-status working';
+    tell(status, 'Распознаём текст…', 'working');
     try {
       const response = await fetch(box.dataset.url, {method: 'POST', body: data,
         headers: {'X-CSRFToken': token ? token.value : '', 'X-Requested-With': 'XMLHttpRequest'}});
@@ -37,34 +43,32 @@
       field.value = result.text;
       const mode = scope.querySelector('[data-photo-mode]');
       if (mode) mode.value = 'meaning';
-      status.textContent = 'Текст распознан — ищем похожие. Его можно поправить и поискать снова.';
-      status.className = 'photo-status';
+      tell(status, 'Текст распознан, ищем похожие', '', 'Текст распознан — ищем похожие. Его можно поправить и поискать снова.');
       if (scope.tagName === 'FORM') scope.requestSubmit();
       else (scope.querySelector('[data-filter-go]') || {click() {}}).click();
     } catch (error) {
-      status.textContent = error.message || 'Нет связи с сервером.';
-      status.className = 'photo-status error';
+      tell(status, error.message || 'Нет связи с сервером.', 'error');
     }
   };
 
-  const say = (box, text, bad = true) => {
-    const status = box.querySelector('[data-photo-status]');
-    status.textContent = text;
-    status.className = 'photo-status' + (bad ? ' error' : '');
-  };
+  const say = (box, text, bad = true) => tell(box.querySelector('[data-photo-status]'), text, bad ? 'error' : '');
 
   boxes.forEach(box => {
     const input = box.querySelector('[data-photo-file]');
     const pick = box.querySelector('[data-photo-pick]');
-    pick.title = 'Выбрать файл с фото или скриншотом условия';
+    pick.title = 'Найти по фото: выбрать файл со снимком или скриншотом условия';
+    pick.textContent = '📷';
+    pick.setAttribute('aria-label', 'Найти по фото');
+    pick.classList.add('small', 'photo-btn');
     pick.addEventListener('click', () => input.click());
     input.addEventListener('change', () => { if (input.files[0]) send(box, input.files[0]); input.value = ''; });
 
     // «Из буфера»: the same as Ctrl+V, for a click (the browser may ask once to let the page read the clipboard).
     const clip = document.createElement('button');
     clip.type = 'button'; clip.className = pick.className; clip.setAttribute('data-photo-clip', '');
-    clip.textContent = '📋 Из буфера';
-    clip.title = 'Вставить скриншот из буфера обмена (Win+Shift+S, затем эта кнопка или Ctrl+V)';
+    clip.textContent = '📋';
+    clip.setAttribute('aria-label', 'Вставить скриншот из буфера');
+    clip.title = 'Вставить скриншот из буфера обмена: Win+Shift+S («Ножницы»), затем эта кнопка или Ctrl+V';
     clip.addEventListener('click', async () => {
       if (!navigator.clipboard || !navigator.clipboard.read) { say(box, 'Этот браузер не даёт читать буфер кнопкой: нажмите Ctrl+V в поле поиска.'); return; }
       try {
@@ -78,11 +82,6 @@
       }
     });
     pick.after(clip);
-
-    const hint = document.createElement('small');
-    hint.className = 'photo-hint';
-    hint.textContent = 'скриншот: Ctrl+V';
-    clip.after(hint);
 
     // A picture dropped on the search field works like a chosen file.
     const field = scopeOf(box).querySelector('[data-photo-target]');
