@@ -93,7 +93,9 @@
 @media (max-width: 900px) { .kr-fields { grid-template-columns: 1fr 1fr; } }
 .kr-picker-filters { grid-template-columns: 170px 1fr auto auto auto; align-items: center; }
 .kr-picker-filters .photo-search { display: inline-flex; align-items: center; gap: 8px; }
-.kr-picker-filters .photo-status { grid-column: 1 / -1; font-size: 12px; color: var(--muted); }
+.kr-picker-filters .photo-search { flex-wrap: wrap; }
+.kr-picker-filters .photo-status { grid-column: 1 / -1; font-size: 13px; color: var(--muted); }
+.kr-picker-filters .photo-status.working { color: var(--purple); }
 .kr-picker-filters .photo-status.error { color: #c04455; }
 .kr-test-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
 .kr-test-actions form { margin: 0; }
