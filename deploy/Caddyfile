@@ -35,3 +35,11 @@
 www.{$APP_DOMAIN} {
     redir https://{$APP_DOMAIN}{uri} 308
 }
+
+# Calendar bot Mini App (separate project /opt/campus-day-bot on the same Docker network).
+# Needs a DNS A record calendar → this server; the old /calendar/ path above stays until the switch is verified.
+calendar.{$APP_DOMAIN} {
+    encode zstd gzip
+    header Strict-Transport-Security "max-age=31536000"
+    reverse_proxy campus-day-bot:8765
+}
