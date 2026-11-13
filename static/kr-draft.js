@@ -1,4 +1,4 @@
-/* КР draft: open the catalogue picker to replace a task or add tasks to variants.
+/* КР draft: the dialog «Добавить вариант целиком» (end of this file), and the catalogue picker to replace a task or add tasks to variants.
    Adding keeps the picker open with its filters and page, so several tasks can be added in a row, and one click adds a task to
    every variant ticked at the top («Вариант 1», «Вариант 2»…); the page behind is refreshed once, when the picker is closed. */
 (() => {
@@ -144,4 +144,49 @@
   document.querySelectorAll('.kr-draft-task [data-more]').forEach(more => more.addEventListener('click', () => {
     more.closest('.kr-pick-card').classList.toggle('is-open');
   }));
+})();
+
+/* The dialog «Добавить вариант целиком»: the teacher's variants of the catalogue with a search; one click makes a variant of the КР. */
+(() => {
+  'use strict';
+  const dialog = document.querySelector('[data-variants-dialog]');
+  if (!dialog) return;
+  const list = dialog.querySelector('[data-variants-list]');
+  const status = dialog.querySelector('[data-variants-status]');
+  const query = dialog.querySelector('[data-variants-q]');
+  let added = false;
+  const load = async (page = 1) => {
+    list.innerHTML = '<p class="muted">Загружаем варианты…</p>';
+    try {
+      const params = new URLSearchParams({q: query.value, page});
+      const response = await fetch(`${dialog.dataset.url}&${params}`, {headers: {'X-Requested-With': 'XMLHttpRequest'}});
+      list.innerHTML = response.ok ? await response.text() : '<p class="muted">Не удалось загрузить варианты.</p>';
+    } catch { list.innerHTML = '<p class="muted">Нет связи с сервером.</p>'; }
+  };
+  document.querySelector('[data-open-variants]').addEventListener('click', () => { dialog.showModal(); load(); });
+  dialog.querySelector('[data-variants-close]').addEventListener('click', () => dialog.close());
+  dialog.querySelector('[data-variants-go]').addEventListener('click', () => load());
+  query.addEventListener('keydown', event => { if (event.key === 'Enter') { event.preventDefault(); load(); } });
+  dialog.addEventListener('close', () => { if (added) location.reload(); });  // the page behind shows the new variants once, when the dialog is closed
+  list.addEventListener('click', async event => {
+    const page = event.target.closest('[data-page]');
+    if (page) { load(+page.dataset.page); return; }
+    const button = event.target.closest('[data-add-variant]');
+    if (!button) return;
+    button.disabled = true;
+    const body = new FormData();
+    body.set('action', 'add_variant'); body.set('variant', button.dataset.addVariant);
+    body.set('csrfmiddlewaretoken', (dialog.querySelector('[name=csrfmiddlewaretoken]') || {}).value || '');
+    try {
+      const response = await fetch(location.pathname, {method: 'POST', body, headers: {'X-Requested-With': 'XMLHttpRequest'}});
+      const result = await response.json();
+      const mark = button.closest('.kr-variant-card').querySelector('[data-added]');
+      if (result.ok) {
+        added = true;
+        mark.hidden = false; mark.textContent = `✓ добавлен как вариант ${result.variant}`;
+        status.textContent = `Добавлено. В КР теперь вариант ${result.variant}; можно добавить ещё или закрыть окно.`; status.classList.remove('is-bad');
+      } else { status.textContent = result.error; status.classList.add('is-bad'); }
+    } catch { status.textContent = 'Нет связи с сервером.'; status.classList.add('is-bad'); }
+    button.disabled = false;
+  });
 })();

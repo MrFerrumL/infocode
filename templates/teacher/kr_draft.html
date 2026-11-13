@@ -26,6 +26,7 @@
     <button class="button secondary small" name="action" value="add_number">+ Добавить по задаче</button>
     <button class="button secondary small" name="action" value="remove_number" onclick="return confirm('Убрать этот номер из всех вариантов?')">✕ Убрать номер</button>
   </form>
+  <div class="kr-inline"><button type="button" class="button secondary small" data-open-variants>📚 Добавить вариант целиком</button></div>
   <nav class="kr-variant-tabs">{% for v in variants %}<a href="#v{{ v.number }}">Вариант {{ v.number }} <small>{{ v.tasks|length }}</small></a>{% endfor %}</nav>
 </section>
 
@@ -67,6 +68,14 @@
   </form>
 </section>
 {% endfor %}
+
+<dialog class="kr-picker-dialog" data-variants-dialog data-url="{{ variants_url }}">
+  <div class="section-heading"><h3>Добавить вариант целиком</h3><button type="button" class="link" data-variants-close>Закрыть ✕</button></div>
+  <div class="kr-picker-filters"><input type="search" data-variants-q placeholder="Название или сборник" aria-label="Поиск варианта"><button type="button" class="button secondary" data-variants-go>Найти</button></div>
+  <p class="kr-pick-status" data-variants-status role="status" aria-live="polite">Выберите вариант из вашего каталога: он станет вариантом КР со всеми задачами.</p>
+  <div class="kr-pick-list" data-variants-list></div>
+  {% csrf_token %}
+</dialog>
 
 <dialog class="kr-picker-dialog" data-picker-dialog data-url="{{ picker_url }}">
   <div class="section-heading"><h3 data-picker-title>Выбрать задачу</h3><button type="button" class="link" data-close>Закрыть ✕</button></div>

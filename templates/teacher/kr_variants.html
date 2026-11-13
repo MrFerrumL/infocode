@@ -1,0 +1,19 @@
+{% for v in cards %}
+<article class="kr-pick-card kr-variant-card" data-variant="{{ v.pk }}">
+  <header>
+    <div><strong>{{ v.title }}</strong>
+      <small>{{ v.n }} задач{% if v.collection %} · {{ v.collection }}{% endif %}{% if v.school_year %} · {{ v.school_year }}{% endif %}{% if v.kind == 'test' %} · контрольная{% endif %}{% if not v.published %} · не опубликован{% endif %}</small>
+      <small class="kr-in-draft" data-added hidden></small></div>
+    <button type="button" class="button secondary small" data-add-variant="{{ v.pk }}">+ В КР целиком</button>
+  </header>
+</article>
+{% empty %}
+<p class="muted">Вариантов не нашлось. Попробуйте другие слова из названия.</p>
+{% endfor %}
+{% if page.has_other_pages %}
+<nav class="kr-pick-pages">
+  {% if page.has_previous %}<button type="button" class="button secondary small" data-page="{{ page.previous_page_number }}">← Назад</button>{% endif %}
+  <span class="muted">Страница {{ page.number }} из {{ page.paginator.num_pages }}</span>
+  {% if page.has_next %}<button type="button" class="button secondary small" data-page="{{ page.next_page_number }}">Дальше →</button>{% endif %}
+</nav>
+{% endif %}

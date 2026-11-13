@@ -21,7 +21,7 @@ from . import seventeen, word_search
 from .similar_tasks import by_vector
 from .subjects import SUBJECTS, current as current_subject, using
 from .task_generators import REGISTRY
-from .views import staff_required
+from .views import staff_required, visible_variants
 
 NUMBERS = {'inf': 27, 'phys': 26}
 SOURCE_CHOICES = {'official': 'Все официальные (ЕГЭ)', **dict(Task.EXAM_SOURCES)}
@@ -293,6 +293,71 @@ def _other(draft, number, exclude_level=False):
             raise
 
 
+def _usable_variants(user):
+    """Variants of the catalogue a teacher can put into a КР: the visible ones that are published or the teacher's own."""
+    return visible_variants(user).filter(Q(published=True) | Q(creator=user))
+
+
+def _variant_task_ids(variant):
+    """(ids in the variant's order that a КР can take, how many were left out: hidden or without an answer)."""
+    ids = list(variant.items.order_by('position').values_list('task_id', flat=True))
+    good = set(Task.all_objects.filter(pk__in=ids, published=True).exclude(answer='').values_list('pk', flat=True))
+    taken = [i for i in ids if i in good]
+    return taken, len(ids) - len(taken)
+
+
+def _add_whole_variants(draft, variants):
+    """Put each variant into the draft as a variant of the КР: into the first empty one, otherwise as a new one. Returns the notes."""
+    notes = []
+    for variant in variants:
+        ids, left_out = _variant_task_ids(variant)
+        if not ids:
+            raise ComposeError(f'В варианте «{variant.title}» нет задач, которые можно взять в КР.')
+        slot = next((k for k, have in enumerate(draft['variants']) if not have), None)
+        if slot is None:
+            if len(draft['variants']) >= MAX_VARIANTS:
+                raise ComposeError(f'Вариантов может быть не больше {MAX_VARIANTS}.')
+            draft['variants'].append(ids)
+            slot = len(draft['variants']) - 1
+        else:
+            draft['variants'][slot] = ids
+        notes.append(f'«{variant.title}» — вариант {slot + 1}' + (f' (без {left_out} задач без ответа или скрытых)' if left_out else ''))
+    return notes
+
+
+@staff_required
+def kr_variants(request):
+    """The teacher's variants of the catalogue for the draft's dialog «Добавить вариант целиком», with a search."""
+    subject = request.GET.get('subject') if request.GET.get('subject') in NUMBERS else 'inf'
+    query = request.GET.get('q', '').strip()[:100]
+    with using(subject):
+        found = _usable_variants(request.user).annotate(n=Count('items', distinct=True)).filter(n__gt=0)
+        if query:
+            found = found.filter(Q(title__icontains=query) | Q(collection__icontains=query))
+        page = Paginator(found.order_by('-created_at', '-pk'), 20).get_page(request.GET.get('page'))
+        cards = list(page.object_list)
+    return render(request, 'teacher/kr_variants.html', {'cards': cards, 'page': page})
+
+
+@staff_required
+@require_POST
+def variant_to_kr(request, pk):
+    """«В КР целиком»: a variant of the catalogue goes into the КР draft as it is (a new draft, or one more variant of the open one)."""
+    variant = get_object_or_404(_usable_variants(request.user), pk=pk)
+    draft = request.session.get(DRAFT)
+    if not draft or draft['subject'] != variant.subject:
+        draft = {'subject': variant.subject, 'title': variant.title[:160], 'group': '', 'duration': min(variant.duration, 300), 'level': '',
+                 'source': '', 'year': '', 'variants': []}
+    try:
+        notes = _add_whole_variants(draft, [variant])
+    except ComposeError as exc:
+        messages.error(request, str(exc))
+        return redirect('variant', pk=pk)
+    _save_draft(request, draft)
+    messages.success(request, 'В черновик КР добавлен вариант: ' + '; '.join(notes) + '.')
+    return redirect('teacher_kr_draft')
+
+
 def _place(draft, v, task_id, at=None):
     ids = draft['variants'][v]
     if at is None:
@@ -366,6 +431,16 @@ def teacher_kr_draft(request):
                 draft['variants'].insert(v + 1, list(draft['variants'][v]))
                 messages.success(request, f'Вариант {v + 1} скопирован: это вариант {v + 2}. Замените в нём задачи.')
                 v += 1
+            elif action == 'add_variant':
+                wanted = [int(p) for p in request.POST.getlist('variant') if p.isdigit()][:MAX_VARIANTS]
+                with using(draft['subject']):
+                    found = {x.pk: x for x in _usable_variants(request.user).filter(pk__in=wanted)}
+                    chosen = [found[p] for p in wanted if p in found]
+                    if not chosen:
+                        raise ComposeError('Такого варианта нет в вашем каталоге.')
+                    notes = _add_whole_variants(draft, chosen)
+                    v = max(len(draft['variants']) - 1, 0)
+                messages.success(request, 'Добавлено: ' + '; '.join(notes) + '.')
             elif action == 'add_random' and v >= 0 and number:
                 _place(draft, v, _other(draft, number))
             elif action == 'add_number' and number:
@@ -423,7 +498,8 @@ def teacher_kr_draft(request):
         'tuple_choices': seventeen.CHOICES,
         'bank_sorts': _bank_sorts(),
         'meaning_on': semantic_search.available(), 'photo_on': ocr.available(),
-        'current_route': 'teacher_kr', 'picker_url': f'{reverse("teacher_kr_tasks")}?subject={draft["subject"]}'})
+        'current_route': 'teacher_kr', 'picker_url': f'{reverse("teacher_kr_tasks")}?subject={draft["subject"]}',
+        'variants_url': f'{reverse("teacher_kr_variants")}?subject={draft["subject"]}'})
 
 
 @staff_required
