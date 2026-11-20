@@ -209,11 +209,16 @@ def generated(number, count, variants, ids, rng, level=None):
     topic = Topic.objects.get(number=number)
     need = count * variants
     wanted = levels_of(level)
-    made = generate(number, need * (6 if wanted else 1), seed=rng.randrange(1 << 30), taken=taken_in(topic))
-    made = [t for t in made if not wanted or t.difficulty in wanted][:need]
+    made = generate(number, need, seed=rng.randrange(1 << 30), taken=taken_in(topic),
+                    tries=100 if wanted else 50, levels=wanted)
     if len(made) < need:
         raise ComposeError(f'Генератор № {number} смог сделать только {len(made)} новых задач из {need}.')
-    return [task.pk for task in save(made, topic, published=True, in_catalog=False)]
+    # Distribute each family and difficulty across variants so none gets a cluster of the same task type.
+    planned = sorted(made, key=lambda task: (task.kind, task.difficulty))
+    groups = [planned[index::variants] for index in range(variants)]
+    for group in groups:
+        rng.shuffle(group)
+    return [task.pk for task in save([item for group in groups for item in group], topic, published=True, in_catalog=False)]
 
 
 SOURCES = {'bank': from_bank, 'pick': from_picked, 'generate': generated}

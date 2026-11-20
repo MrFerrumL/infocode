@@ -189,6 +189,17 @@ class SimilarVariantTests(TestCase):
         self.assertNotIn('kr_draft', self.client.session)
         self.assertNotContains(self.client.get(f'/variants/{self.variant.pk}/'), '≈ Похожие варианты')
 
+    def test_incomplete_game_group_is_skipped_even_if_first_question_is_closest(self):
+        from .kr_views import similar_sets
+        from .similar_models import TaskVector
+        original = self.variant.items.get(number=19).task
+        incomplete = Task.objects.create(topic=original.topic, title='Похожая игра', statement=original.statement,
+                                         answer='999', source_system='kompege', external_id=300)
+        TaskVector.objects.create(task=incomplete, vector=TaskVector.objects.get(task=original).vector)
+        picked, missing, _ = similar_sets(self.variant, 1)
+        self.assertFalse(missing)
+        self.assertEqual(picked[0][1:], [task.pk for task in self.other_game])
+
     def test_into_the_kr_draft(self):
         self.client.force_login(self.teacher)
         self.assertContains(self.client.get(f'/variants/{self.variant.pk}/'), '≈ Похожие варианты')

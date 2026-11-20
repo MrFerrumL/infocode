@@ -125,6 +125,14 @@ class RankingTests(TestCase):
         with_file = self.make('Определите по данным в файл количество простых', '7', attachment='tasks/b.txt')
         self.assertEqual(self.similar(task, 1), [with_file.pk])
 
+    def test_fallback_distinguishes_exact_answer_shape_without_embeddings(self, *_):
+        from .similar_tasks import by_structure
+        task = self.make('Четыре числа', '1 2 3 4', attachment='tasks/a.txt')
+        self.make('Три числа', '5 6 7', attachment='tasks/b.txt')
+        self.make('Четыре значения без файла', '5 6 7 8')
+        match = self.make('Четыре значения с файлом', '5 6 7 8', attachment='tasks/c.txt')
+        self.assertEqual(by_structure(task, Task.objects.all(), [24]), [match.pk])
+
     def test_the_same_shape_of_answer_and_no_near_copies(self, *_):
         task = self.make('Исполнитель: найдите два числа', '1 2')
         one = self.make('Исполнитель: найдите число', '9')  # as close, but one number in the answer

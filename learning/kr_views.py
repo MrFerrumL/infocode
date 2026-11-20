@@ -5,7 +5,7 @@ from copy import deepcopy
 from urllib.parse import urljoin
 from django.contrib import messages
 from django.core.paginator import Paginator
-from django.db.models import Case, Count, IntegerField, Q, Value, When
+from django.db.models import Case, Count, Exists, IntegerField, OuterRef, Q, Value, When
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
@@ -18,7 +18,7 @@ from .models import KrDraft, Task
 from .exam_sources import OFFICIAL, apply as apply_source
 from .sources import BANK_SORTS, bank_of, bank_order
 from . import seventeen, word_search
-from .similar_tasks import by_vector
+from .similar_tasks import by_structure, by_vector
 from .subjects import SUBJECTS, current as current_subject, using
 from .task_generators import REGISTRY
 from .views import staff_required, visible_variants
@@ -401,7 +401,7 @@ def teacher_kr_draft(request):
                     raise ComposeError('Похожих задач не нашлось — ослабьте уровень, источник или год черновика.')
                 draft['variants'] = [draft['variants'][v]] + sets
                 note = f' Для № {", ".join(map(str, missing))} похожих не хватило — добавьте их вручную.' if missing else ''
-                note += f' Подобрано случайно по номеру (нет текста условия): {guessed}.' if guessed else ''
+                note += f' Подобрано по номеру и формату без сравнения текста: {guessed}.' if guessed else ''
                 first = 'К варианту 1' if v == 0 else f'Вариант {v + 1} стал первым, к нему'
                 messages.success(request, f'{first} добавлено похожих вариантов: {len(sets)}.{note}')
                 v = 0
@@ -410,9 +410,9 @@ def teacher_kr_draft(request):
                 used = {i for ids in draft['variants'] for i in ids}
                 with using(draft['subject']):
                     current = Task.all_objects.select_related('topic').get(pk=draft['variants'][v][at])
-                    found = by_vector(current, _filtered(pool(), draft.get('level'), draft.get('source'), draft.get('year'))
-                                      .exclude(pk__in=used),
-                                      [current.topic.number], 1)
+                    candidates = _filtered(pool(), draft.get('level'), draft.get('source'), draft.get('year')).exclude(pk__in=used)
+                    numbers = [current.topic.number]
+                    found = by_vector(current, candidates, numbers, 1) or by_structure(current, candidates, numbers)
                 if not found:
                     raise ComposeError('Для этой задачи нет похожих по смыслу с уровнем и источником черновика — '
                                        'попробуйте «↻ Другая» или «🔍 Выбрать».')
@@ -610,44 +610,56 @@ def _filtered(tasks, level='', source='', year=''):
 
 
 def similar_sets(variant, count, level='', source='', group=None, year=''):
-    """(sets of task ids, numbers left without a task, tasks picked at random) like the variant's tasks."""
+    """Return similar sets, missing numbers and a count of matches found by format."""
     items = list(variant.items.select_related('task__topic').order_by('position'))
     with using(variant.subject):
         return similar_to_tasks([(item.task, item.number) for item in items], count, level, source, group, year)
 
 
 def similar_to_tasks(tasks, count, level='', source='', group=None, year='', used=()):
-    """(sets of task ids, numbers left without a task, tasks picked at random): each (task, number) swapped for the
+    """(sets of task ids, numbers left without a task, matches found by format): each (task, number) swapped for the
     closest one by meaning of the same number, of the asked level, source and year, not solved yet by the group's
     pupils; no task is repeated (nor taken from `used`), and 20–21 follow the 19 chosen in the same set."""
     from .models import Practice
     used = {task.pk for task, _ in tasks} | set(used)
     if group:
         used |= set(Practice.objects.filter(user__in=group.students.all(), correct=True).values_list('task_id', flat=True))
-    rng = random.SystemRandom()
     sets, missing, guessed = [], set(), 0
+    bank = _filtered(pool(), level, source, year)
+    # Source IDs only link game tasks in informatics. Match the template's exact group, including repeated 19–21 blocks.
+    game_bank = Task.objects.filter(published=True, in_catalog=True).exclude(answer='')
+    keys = {(task.source_system, task.external_id) for task, number in tasks
+            if number == 19 and task.source_system and task.external_id} if current_subject() == 'inf' else set()
+    linked = {key: {number for task, number in tasks if (task.source_system, task.external_id) == key and number in (20, 21)}
+              for key in keys}
     for _ in range(count):
-        ids, first = [], None
+        ids, groups = [], {}
         for task, number in tasks:
             found = []
-            if number in (20, 21) and first and first.external_id and first.source_system:
-                # The bank keeps grouped 20/21 out (alone they lack the condition); next to their own 19 they read well.
-                partners = Task.objects.filter(published=True, in_catalog=True, topic__number=number,
-                                               source_system=first.source_system, external_id=first.external_id)
-                found = list(partners.exclude(answer='').exclude(pk__in=used).values_list('pk', flat=True)[:1])
-            found = found or by_vector(task, _filtered(pool(), level, source, year).exclude(pk__in=used), [number], 1)
+            key = task.source_system, task.external_id
+            if number in linked.get(key, ()):
+                if key in groups:
+                    first = groups[key]
+                    found = list(game_bank.filter(topic__number=number, source_system=first.source_system,
+                                                  external_id=first.external_id).exclude(pk__in=used).values_list('pk', flat=True)[:1])
+            else:
+                candidates = bank.exclude(pk__in=used)
+                if number == 19 and linked.get(key):
+                    for follow_up in sorted(linked[key]):
+                        available_partner = game_bank.filter(topic__number=follow_up, source_system=OuterRef('source_system'),
+                                                             external_id=OuterRef('external_id')).exclude(pk__in=used).exclude(source_system='')
+                        candidates = candidates.filter(Exists(available_partner))
+                found = by_vector(task, candidates, [number], 1)
+                if not found:
+                    found = by_structure(task, candidates, [number])
+                    guessed += bool(found)
             if not found:
-                try:  # no words to compare (a picture the server cannot read): a random task of the same number
-                    found = from_bank(number, 1, 1, [], rng, level or None, exclude=used,
-                                      source=source, year=_year(year))
-                    guessed += 1
-                except ComposeError:
-                    missing.add(number)
-                    continue
+                missing.add(number)
+                continue
             used.add(found[0])
             ids.append(found[0])
-            if number == 19:
-                first = Task.all_objects.get(pk=found[0])
+            if number == 19 and linked.get(key):
+                groups[key] = Task.all_objects.get(pk=found[0])
         sets.append(ids)
     return sets, sorted(missing), guessed
 
@@ -669,8 +681,8 @@ def similar_variant(request, pk):
         messages.error(request, 'Не нашлось похожих задач с этими условиями — ослабьте уровень, источник или год.')
         return redirect(f'{reverse("variant", args=[pk])}#similar')
     lacking = f' Для № {", ".join(map(str, missing))} похожих задач с этими условиями не хватило — добавьте их в черновике.' if missing else ''
-    if guessed:  # a picture the server could not read has no words to compare
-        lacking += f' Задач без текста условия, подобранных случайно по номеру: {guessed}.'
+    if guessed:
+        lacking += f' Подобрано по номеру и формату без сравнения текста: {guessed}.'
     title = f'Похожий на «{variant.title}»'[:160]
     if request.POST.get('to') == 'kr':
         _save_draft(request, {'subject': variant.subject, 'title': title, 'group': group.title if group else '',

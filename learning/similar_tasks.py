@@ -71,8 +71,27 @@ def _features(pks):
     from .models import TaskBlock
     with_files = set(TaskBlock.objects.filter(task_id__in=pks, purpose='statement', kind='file').values_list('task_id', flat=True))
     rows = Task.all_objects.filter(pk__in=pks).values_list('pk', 'attachment', 'answer', 'subtopic', 'difficulty', 'original_difficulty')
-    return {pk: (bool(file) or pk in with_files, min(len(answer.split()), 3), subtopic.strip().lower(), original or level)
+    return {pk: (bool(file) or pk in with_files, len(answer.split()), subtopic.strip().casefold(), original or level)
             for pk, file, answer, subtopic, level, original in rows}
+
+
+def _fit(reference, candidate):
+    """Prefer the same file requirement and answer shape, then subtopic and level."""
+    same_file = reference[0] == candidate[0]
+    same_answer = reference[1] == candidate[1]
+    return (same_file and same_answer, same_file, same_answer,
+            bool(reference[2]) and reference[2] == candidate[2], reference[3] == candidate[3])
+
+
+def by_structure(task, visible, numbers, count=1):
+    """Rank tasks without embeddings by their format and topic, using only the allowed pool."""
+    base = visible.filter(topic__number__in=numbers).exclude(pk=task.pk)
+    if task.statement.strip():
+        base = base.exclude(statement=task.statement, answer=task.answer)
+    ids = list(base.order_by('pk').values_list('pk', flat=True))
+    features = _features([*ids, task.pk])
+    mine = features[task.pk]
+    return sorted((pk for pk in ids if pk in features), key=lambda pk: _fit(mine, features[pk]), reverse=True)[:count]
 
 
 def by_vector(task, visible, numbers, count):
@@ -91,8 +110,8 @@ def by_vector(task, visible, numbers, count):
     import numpy
     vectors = embeddings.matrix([bytes(v) for _, v in rows])
     scores = vectors @ embeddings.matrix([own])[0]
-    top = [int(i) for i in numpy.argsort(-scores)[:count * 4 + 30]]
-    ids = [rows[i][0] for i in top]
+    top = [int(i) for i in numpy.argsort(-scores, kind='stable')]
+    ids = [pk for pk, _ in rows]
     # The same task copied into another bank is not «похожая»: an almost equal text with the same answer is skipped.
     answer = ' '.join(task.answer.split())
     copies = {pk for pk, a in Task.all_objects.filter(pk__in=[rows[i][0] for i in top if scores[i] > COPY]).values_list('pk', 'answer')
@@ -101,10 +120,11 @@ def by_vector(task, visible, numbers, count):
     mine = features.get(task.pk)
     if mine is None:
         return []
-    kind = [i for i in top if rows[i][0] not in copies and features.get(rows[i][0], (None, None))[:2] == mine[:2]]
-    candidates = kind if len(kind) >= count else kind + [i for i in top if i not in kind and rows[i][0] not in copies]
-    bonus = lambda i: (0.02 if mine[2] and features[rows[i][0]][2] == mine[2] else 0) + (0.01 if features[rows[i][0]][3] == mine[3] else 0)  # noqa: E731
-    candidates.sort(key=lambda i: -(scores[i] + bonus(i)))
+    candidates = [i for i in top if rows[i][0] not in copies and rows[i][0] in features]
+    def rank(i):
+        compatible, same_file, same_answer, subtopic, level = _fit(mine, features[rows[i][0]])
+        return compatible, same_file, same_answer, scores[i] + 0.02 * subtopic + 0.01 * level
+    candidates.sort(key=rank, reverse=True)
     chosen = []
     for i in candidates:
         if all(float(vectors[i] @ vectors[j]) <= COPY for j in chosen):
@@ -124,9 +144,7 @@ def similar_to(task, user, count=SHOWN):
         linked = list(TaskSimilarity.objects.filter(task=task, other__in=visible).values_list('other_id', flat=True))
     if not linked:
         how = 'number'
-        base = visible.filter(topic__number__in=numbers).exclude(pk=task.pk)
-        linked = list(base.filter(difficulty=task.difficulty).order_by('?').values_list('pk', flat=True)[:count * 3]) or \
-            list(base.order_by('?').values_list('pk', flat=True)[:count * 3])
+        linked = by_structure(task, visible, numbers, count * 3)
     solved = set(Practice.objects.filter(user=user, correct=True, task_id__in=linked).values_list('task_id', flat=True))
     ordered = [pk for pk in linked if pk not in solved] + [pk for pk in linked if pk in solved]
     return ordered[:count], how

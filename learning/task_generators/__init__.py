@@ -81,25 +81,28 @@ def register(cls):
     return cls
 
 
-def generate(number, count, seed=None, taken=(), tries=50):
+def generate(number, count, seed=None, taken=(), tries=50, levels=()):
     """Up to `count` new tasks of a number; `taken` holds keys, wordings and external ids already in the bank."""
     rng = random.Random(seed)
     seen = set(taken)
     made = []
     generators = REGISTRY.get(number, [])
     share = {g.slug: 0 for g in generators}  # every kind of task gets an even share
+    misses = dict.fromkeys(share, 0)
     attempts = 0
     while generators and len(made) < count and attempts < count * tries:
         attempts += 1
-        generator = min(generators, key=lambda g: (share[g.slug], rng.random()))
+        generator = min(generators, key=lambda g: (share[g.slug] + misses[g.slug] // 8, rng.random()))
         try:
             task = generator.make(rng)
         except Rejected:
+            misses[generator.slug] += 1
             continue
         wording = normal(task.statement)
-        if task.key in seen or wording in seen or task.external_id in seen:
+        if (levels and task.difficulty not in levels) or task.key in seen or wording in seen or task.external_id in seen:
+            misses[generator.slug] += 1
             continue
-        seen.update((task.key, wording))
+        seen.update((task.key, wording, task.external_id))
         share[task.kind] += 1
         made.append(task)
     return made
@@ -124,8 +127,7 @@ def save(tasks, topic, published=True, in_catalog=True):
                  solution=task.solution, difficulty=task.difficulty, source=SOURCE, source_system=SYSTEM,
                  external_id=task.external_id, source_label=LABEL, source_kind='author', subtopic=task.subtopic,
                  tags='генератор', published=published, in_catalog=in_catalog) for task in tasks]
-    Task.all_objects.bulk_create(rows)
-    return list(Task.all_objects.filter(topic=topic, source_system=SYSTEM, external_id__in=[t.external_id for t in tasks]))
+    return Task.all_objects.bulk_create(rows)
 
 
 from . import n13  # noqa: E402,F401  (generators register themselves)
